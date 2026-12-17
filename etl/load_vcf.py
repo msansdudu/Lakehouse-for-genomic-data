@@ -151,3 +151,135 @@ def load_file(cur, path, file_id, sample_ids,
                 values = sample_data.split(":")
 
                 gt = (
+                    values[gt_index]
+                    if gt_index is not None
+                    and gt_index < len(values)
+                    else None
+                )
+
+                genotypes.append((
+                    record_id,
+                    sample_id,
+                    gt,
+                    sample_data,
+                ))
+
+                genotype_count += 1
+
+            # Ограничиваем размер пакета и расход RAM.
+            if (
+                len(records) >= batch_size
+                or len(genotypes) >= batch_size * 10
+            ):
+                copy_batch(cur, records, genotypes)
+                records.clear()
+                genotypes.clear()
+
+                if record_no % 100000 == 0:
+                    print(
+                        f"{path.name}: "
+                        f"{record_no:,} records processed",
+                        flush=True,
+                    )
+
+        # Загружаем остаток последнего пакета.
+        if records:
+            copy_batch(cur, records, genotypes)
+
+    elapsed = time.perf_counter() - start
+
+    print(f"\nFile: {path.name}")
+    print(f"VCF records: {record_no:,}")
+    print(f"Genotypes: {genotype_count:,}")
+    print(f"Processing time: {elapsed:.2f} s\n")
+
+    return record_no, genotype_count
+
+def main():
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum number of records per file",
+    )
+
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=10000,
+    )
+
+    parser.add_argument(
+        "--reset",
+        action="store_true",
+        help="Clear existing data before loading",
+    )
+
+    args = parser.parse_args()
+
+    if args.limit is not None and args.limit <= 0:
+        parser.error("--limit must be positive")
+
+    if args.batch_size <= 0:
+        parser.error("--batch-size must be positive")
+
+    start = time.perf_counter()
+
+    total_records = 0
+    total_genotypes = 0
+    sample_ids = {}
+
+    with psycopg.connect(DB_DSN) as conn:
+        with conn.cursor() as cur:
+
+            if args.reset:
+                cur.execute("""
+                    TRUNCATE TABLE
+                        genotypes,
+                        vcf_records,
+                        samples,
+                        vcf_files
+                """)
+            else:
+                cur.execute("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM vcf_files
+                    )
+                """)
+
+                if cur.fetchone()[0]:
+                    raise RuntimeError(
+                        "Database is not empty. "
+                        "Use --reset to reload data."
+                    )
+
+            for file_id, path in enumerate(FILES, start=1):
+
+                records, genotypes = load_file(
+                    cur,
+                    path,
+                    file_id,
+                    sample_ids,
+                    limit=args.limit,
+                    batch_size=args.batch_size,
+                )
+
+                total_records += records
+                total_genotypes += genotypes
+
+        conn.commit()
+
+    elapsed = time.perf_counter() - start
+
+    print("=" * 50)
+    print("Loading completed successfully")
+    print(f"Total VCF records: {total_records:,}")
+    print(f"Total genotypes: {total_genotypes:,}")
+    print(f"Total samples: {len(sample_ids)}")
+    print(f"Total loading time: {elapsed:.2f} s")
+    print("=" * 50)
+
+if __name__ == "__main__":
+    main()
