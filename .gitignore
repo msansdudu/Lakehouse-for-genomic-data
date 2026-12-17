@@ -1,0 +1,94 @@
+# Genomic datasets
+data/**
+!data/raw/
+!data/processed/
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+
+*.vcf
+*.vcf.gz
+*.bcf
+*.tbi
+*.csi
+*.bam
+*.bai
+*.cram
+*.crai
+*.fastq
+*.fastq.gz
+*.fasta
+*.parquet
+*.orc
+*.avro
+
+# Python
+.venv/
+venv/
+env/
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# PostgreSQL
+postgres/data/
+postgres/backups/
+pgdata/
+
+*.dump
+*.backup
+*.sql.gz
+
+# Lakehouse / Trino / Iceberg
+lakehouse/warehouse/
+lakehouse/data/
+lakehouse/logs/
+lakehouse/catalog-data/
+lakehouse/trino-data/
+
+warehouse/
+volumes/
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+*.p12
+*.jks
+
+secrets/
+credentials.json
+.git-credentials
+.pgpass
+.ssh/
+
+# Temporary files and logs
+*.tmp
+*.temp
+*.log
+*.pid
+*.swp
+*.swo
+
+tmp/
+logs/
+
+# IDE and operating system
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Raw benchmark artifacts
+results/raw/
+results/tmp/
